@@ -13,7 +13,7 @@ The reusable 3D module lives in `src/insideout-3d`.
 - `geometry.ts`: coordinate transforms, polygon utilities, centroids, bounds, and route-length helpers.
 - `routing.ts`: deterministic Dijkstra route finder with accessibility and stair/escalator constraints.
 - `scene.ts`: source-backed bundle-to-render-scene compiler.
-- `examples/demoAcademicBuilding.ts`: two-floor demo bundle with stairs, elevator, room 204, route graph, evidence, and uncertainty.
+- `modelPresets.ts`: prebuilt render/model presets for rooms, corridors, elevators, stairs, escalators, ramps, route lines, and labels.
 
 The React view agent should import from:
 
@@ -131,7 +131,7 @@ Recommended UI treatment:
 - `confidence < 0.70`: render dim/translucent and include in the uncertainty panel.
 - `severity: blocking`: do not route through it.
 
-The demo bundle intentionally includes low-confidence hallway inference so the UI can prove it is honest about uncertain geometry.
+Low-confidence hallway inference belongs in `uncertainties`; route-critical uncertainty should block or visibly qualify the affected route.
 
 ## React/R3F Rendering Guidance
 
@@ -149,7 +149,17 @@ Suggested primitive mapping:
 - `scene.routes`: highlighted route tube/line.
 - `scene.uncertainties`: badges, outline color, or side-panel rows.
 
+The current app also includes a zero-dependency isometric canvas preview in `src/components/IndoorModelPreview.tsx`. It renders from `InsideOutScene`, supports pointer panning and wheel zoom, and uses the same prebuilt model preset registry.
+
 For performance, use `scene.instancingGroups`. If `shouldInstance` is true for a repeated primitive group, render it through `THREE.InstancedMesh` or an R3F instancing helper instead of one mesh per room/label. Three.js documents `InstancedMesh` as the way to reduce draw calls for many objects with the same geometry/material.
+
+If swapping the canvas preview to WebGL, use React-18-compatible packages:
+
+```bash
+npm install three@0.184.0 @react-three/fiber@8.18.0 @react-three/drei@9.122.0
+```
+
+Do not install `@react-three/fiber@9.x` while this app is on React 18; the latest 9.x line currently expects React 19.
 
 ## Verification Checklist For The 3D View Agent
 

@@ -156,6 +156,125 @@ export const routeGraphSchema = z.object({
   edges: z.array(routeEdgeSchema)
 });
 
+export const entranceSchema = z.object({
+  id: z.string().min(1),
+  floorId: z.string().min(1),
+  label: z.string().min(1),
+  kind: z.enum(["main", "secondary", "emergency", "service", "transit"]),
+  point: point2,
+  spaceId: z.string().min(1).optional(),
+  graphNodeId: z.string().min(1).optional(),
+  isAccessible: z.boolean().default(true),
+  sourceIds: z.array(z.string().min(1)).default([]),
+  evidence: z.array(evidenceRefSchema).default([]),
+  confidence: confidenceSchema
+});
+
+export const poiSchema = z.object({
+  id: z.string().min(1),
+  floorId: z.string().min(1),
+  label: z.string().min(1),
+  type: z.enum(["store", "service", "amenity", "landmark", "restroom", "information", "security", "exit"]),
+  category: z.string().optional(),
+  spaceId: z.string().min(1).optional(),
+  graphNodeId: z.string().min(1).optional(),
+  point: point2.optional(),
+  tags: z.array(z.string().min(1)).default([]),
+  sourceIds: z.array(z.string().min(1)).default([]),
+  evidence: z.array(evidenceRefSchema).default([]),
+  confidence: confidenceSchema
+});
+
+export const accessibilityMetadataSchema = z.object({
+  wheelchairAccessible: z.boolean(),
+  accessibleEntrances: z.array(z.string().min(1)).default([]),
+  accessibleVerticalConnectorIds: z.array(z.string().min(1)).default([]),
+  accessibleRouteNodeIds: z.array(z.string().min(1)).default([]),
+  elevatorOnlyRouteAvailable: z.boolean(),
+  avoidStairsRouteAvailable: z.boolean(),
+  notes: z.array(z.string().min(1)).default([])
+}).default({
+  wheelchairAccessible: false,
+  accessibleEntrances: [],
+  accessibleVerticalConnectorIds: [],
+  accessibleRouteNodeIds: [],
+  elevatorOnlyRouteAvailable: false,
+  avoidStairsRouteAvailable: false,
+  notes: []
+});
+
+export const routeDirectionStepSchema = z.object({
+  id: z.string().min(1),
+  floorId: z.string().min(1),
+  action: z.enum(["enter", "continue", "turn_left", "turn_right", "take_elevator", "take_stairs", "take_escalator", "arrive"]),
+  instruction: z.string().min(1),
+  fromNodeId: z.string().min(1).optional(),
+  toNodeId: z.string().min(1).optional(),
+  edgeId: z.string().min(1).optional(),
+  landmarkPoiId: z.string().min(1).optional(),
+  distanceM: z.number().nonnegative().optional(),
+  accessible: z.boolean().default(true)
+});
+
+export const routeDirectionSchema = z.object({
+  id: z.string().min(1),
+  label: z.string().min(1),
+  profile: z.enum(["accessible", "fastest", "avoid_stairs", "escalator_ok"]),
+  startNodeId: z.string().min(1),
+  destinationNodeId: z.string().min(1),
+  nodeIds: z.array(z.string().min(1)).min(1),
+  edgeIds: z.array(z.string().min(1)),
+  totalDistanceM: z.number().nonnegative(),
+  totalWeightM: z.number().nonnegative(),
+  estimatedTimeSeconds: z.number().nonnegative().optional(),
+  steps: z.array(routeDirectionStepSchema).min(1),
+  confidence: confidenceSchema
+});
+
+export const agentTodoSchema = z.object({
+  id: z.string().min(1),
+  label: z.string().min(1),
+  role: z.enum(["source", "parser", "vision", "graph", "accessibility", "directions", "verifier", "master", "three_d"]),
+  progressDetail: z.string().min(1),
+  completionSummary: z.string().min(1),
+  timeline: z.object({
+    offsetMs: z.number().int().nonnegative(),
+    durationMs: z.number().int().positive()
+  }),
+  inputs: z.array(z.string().min(1)).default([]),
+  todos: z.array(z.string().min(1)).min(1),
+  outputs: z.array(z.string().min(1)).min(1),
+  handoffTo: z.array(z.string().min(1)).default([]),
+  acceptanceCriteria: z.array(z.string().min(1)).min(1)
+});
+
+export const agentHandoffSchema = z.object({
+  api: z.object({
+    provider: z.literal("gemini"),
+    apiKeyEnvVar: z.string().min(1),
+    modelEnvVar: z.string().min(1),
+    defaultModel: z.string().min(1),
+    endpoint: z.string().min(1),
+    serverRoute: z.string().min(1).optional()
+  }),
+  masterAgent: agentTodoSchema,
+  subAgents: z.array(agentTodoSchema).min(1),
+  threeDHandoff: z.object({
+    targetAgents: z.array(z.string().min(1)).min(1),
+    requiredInputs: z.array(z.string().min(1)).min(1),
+    renderContract: z.array(z.string().min(1)).min(1),
+    verificationChecklist: z.array(z.string().min(1)).min(1)
+  }),
+  finalPassChecklist: z.array(
+    z.object({
+      id: z.string().min(1),
+      ownerAgentId: z.string().min(1),
+      item: z.string().min(1),
+      status: z.enum(["todo", "done"])
+    })
+  ).min(1)
+}).optional();
+
 export const uncertaintySchema = z.object({
   id: z.string().min(1),
   objectId: z.string().min(1).optional(),
@@ -183,11 +302,16 @@ export const buildingBundleSchema = z.object({
   }).default({}),
   floors: z.array(floorSchema).min(1),
   spaces: z.array(spaceSchema).default([]),
+  entrances: z.array(entranceSchema).default([]),
+  pointsOfInterest: z.array(poiSchema).default([]),
   walkableAreas: z.array(walkableAreaSchema).default([]),
   wallsOrBarriers: z.array(wallOrBarrierSchema).default([]),
   verticalConnectors: z.array(verticalConnectorSchema).default([]),
   routeGraph: routeGraphSchema,
+  accessibility: accessibilityMetadataSchema,
+  routeDirections: z.array(routeDirectionSchema).default([]),
   uncertainties: z.array(uncertaintySchema).default([]),
+  agentHandoff: agentHandoffSchema,
   handoffInstructions: z.string().default("Render only source-backed geometry; mark inferred areas visibly.")
 });
 
@@ -202,6 +326,13 @@ export type VerticalConnector = z.infer<typeof verticalConnectorSchema>;
 export type RouteNode = z.infer<typeof routeNodeSchema>;
 export type RouteEdge = z.infer<typeof routeEdgeSchema>;
 export type RouteGraph = z.infer<typeof routeGraphSchema>;
+export type Entrance = z.infer<typeof entranceSchema>;
+export type PointOfInterest = z.infer<typeof poiSchema>;
+export type AccessibilityMetadata = z.infer<typeof accessibilityMetadataSchema>;
+export type RouteDirectionStep = z.infer<typeof routeDirectionStepSchema>;
+export type RouteDirection = z.infer<typeof routeDirectionSchema>;
+export type AgentTodo = z.infer<typeof agentTodoSchema>;
+export type AgentHandoff = z.infer<typeof agentHandoffSchema>;
 export type Uncertainty = z.infer<typeof uncertaintySchema>;
 export type BuildingBundle = z.infer<typeof buildingBundleSchema>;
 
@@ -234,10 +365,16 @@ export function validateBuildingBundle(input: unknown): { bundle?: BuildingBundl
   const floorIds = new Set(bundle.floors.map((floor) => floor.id));
   const spaceIds = new Set(bundle.spaces.map((space) => space.id));
   const graphNodeIds = new Set(bundle.routeGraph.nodes.map((node) => node.id));
+  const graphEdgeIds = new Set(bundle.routeGraph.edges.map((edge) => edge.id));
+  const connectorIds = new Set(bundle.verticalConnectors.map((connector) => connector.id));
+  const entranceIds = new Set(bundle.entrances.map((entrance) => entrance.id));
+  const poiIds = new Set(bundle.pointsOfInterest.map((poi) => poi.id));
 
   pushDuplicateIssues(bundle.sourceRegistry.map((source) => source.id), "source", issues);
   pushDuplicateIssues(bundle.floors.map((floor) => floor.id), "floor", issues);
   pushDuplicateIssues(bundle.spaces.map((space) => space.id), "space", issues);
+  pushDuplicateIssues(bundle.entrances.map((entrance) => entrance.id), "entrance", issues);
+  pushDuplicateIssues(bundle.pointsOfInterest.map((poi) => poi.id), "poi", issues);
   pushDuplicateIssues(bundle.routeGraph.nodes.map((node) => node.id), "route_node", issues);
   pushDuplicateIssues(bundle.routeGraph.edges.map((edge) => edge.id), "route_edge", issues);
 
@@ -266,6 +403,40 @@ export function validateBuildingBundle(input: unknown): { bundle?: BuildingBundl
   for (const barrier of bundle.wallsOrBarriers) {
     if (!floorIds.has(barrier.floorId)) {
       issues.push({ severity: "error", code: "unknown_floor", objectId: barrier.id, message: `Barrier ${barrier.id} references missing floor ${barrier.floorId}` });
+    }
+  }
+
+  for (const entrance of bundle.entrances) {
+    if (!floorIds.has(entrance.floorId)) {
+      issues.push({ severity: "error", code: "unknown_floor", objectId: entrance.id, message: `Entrance ${entrance.id} references missing floor ${entrance.floorId}` });
+    }
+    if (entrance.spaceId && !spaceIds.has(entrance.spaceId)) {
+      issues.push({ severity: "warning", code: "unknown_entrance_space", objectId: entrance.id, message: `Entrance ${entrance.id} references missing space ${entrance.spaceId}` });
+    }
+    if (entrance.graphNodeId && !graphNodeIds.has(entrance.graphNodeId)) {
+      issues.push({ severity: "warning", code: "unknown_entrance_graph_node", objectId: entrance.id, message: `Entrance ${entrance.id} references missing graph node ${entrance.graphNodeId}` });
+    }
+    for (const sourceId of entrance.sourceIds) {
+      if (!sourceIds.has(sourceId)) {
+        issues.push({ severity: "warning", code: "unknown_source", objectId: entrance.id, message: `Entrance ${entrance.id} references missing source ${sourceId}` });
+      }
+    }
+  }
+
+  for (const poi of bundle.pointsOfInterest) {
+    if (!floorIds.has(poi.floorId)) {
+      issues.push({ severity: "error", code: "unknown_floor", objectId: poi.id, message: `POI ${poi.id} references missing floor ${poi.floorId}` });
+    }
+    if (poi.spaceId && !spaceIds.has(poi.spaceId)) {
+      issues.push({ severity: "warning", code: "unknown_poi_space", objectId: poi.id, message: `POI ${poi.id} references missing space ${poi.spaceId}` });
+    }
+    if (poi.graphNodeId && !graphNodeIds.has(poi.graphNodeId)) {
+      issues.push({ severity: "warning", code: "unknown_poi_graph_node", objectId: poi.id, message: `POI ${poi.id} references missing graph node ${poi.graphNodeId}` });
+    }
+    for (const sourceId of poi.sourceIds) {
+      if (!sourceIds.has(sourceId)) {
+        issues.push({ severity: "warning", code: "unknown_source", objectId: poi.id, message: `POI ${poi.id} references missing source ${sourceId}` });
+      }
     }
   }
 
@@ -300,6 +471,58 @@ export function validateBuildingBundle(input: unknown): { bundle?: BuildingBundl
     }
     if (!edge.accessible && edge.kind === "elevator") {
       issues.push({ severity: "warning", code: "inaccessible_elevator", objectId: edge.id, message: `Elevator edge ${edge.id} is marked inaccessible; verify this is intentional` });
+    }
+  }
+
+  for (const entranceId of bundle.accessibility.accessibleEntrances) {
+    if (!entranceIds.has(entranceId)) {
+      issues.push({ severity: "warning", code: "unknown_accessible_entrance", objectId: entranceId, message: `Accessibility metadata references missing entrance ${entranceId}` });
+    }
+  }
+  for (const connectorId of bundle.accessibility.accessibleVerticalConnectorIds) {
+    if (!connectorIds.has(connectorId)) {
+      issues.push({ severity: "warning", code: "unknown_accessible_connector", objectId: connectorId, message: `Accessibility metadata references missing connector ${connectorId}` });
+    }
+  }
+  for (const nodeId of bundle.accessibility.accessibleRouteNodeIds) {
+    if (!graphNodeIds.has(nodeId)) {
+      issues.push({ severity: "warning", code: "unknown_accessible_node", objectId: nodeId, message: `Accessibility metadata references missing route node ${nodeId}` });
+    }
+  }
+
+  for (const routeDirection of bundle.routeDirections) {
+    if (!graphNodeIds.has(routeDirection.startNodeId)) {
+      issues.push({ severity: "error", code: "unknown_route_start", objectId: routeDirection.id, message: `Route direction ${routeDirection.id} references missing start node ${routeDirection.startNodeId}` });
+    }
+    if (!graphNodeIds.has(routeDirection.destinationNodeId)) {
+      issues.push({ severity: "error", code: "unknown_route_destination", objectId: routeDirection.id, message: `Route direction ${routeDirection.id} references missing destination node ${routeDirection.destinationNodeId}` });
+    }
+    for (const nodeId of routeDirection.nodeIds) {
+      if (!graphNodeIds.has(nodeId)) {
+        issues.push({ severity: "error", code: "unknown_route_node", objectId: routeDirection.id, message: `Route direction ${routeDirection.id} references missing route node ${nodeId}` });
+      }
+    }
+    for (const edgeId of routeDirection.edgeIds) {
+      if (!graphEdgeIds.has(edgeId)) {
+        issues.push({ severity: "error", code: "unknown_route_edge", objectId: routeDirection.id, message: `Route direction ${routeDirection.id} references missing route edge ${edgeId}` });
+      }
+    }
+    for (const step of routeDirection.steps) {
+      if (!floorIds.has(step.floorId)) {
+        issues.push({ severity: "error", code: "unknown_direction_floor", objectId: step.id, message: `Direction step ${step.id} references missing floor ${step.floorId}` });
+      }
+      if (step.fromNodeId && !graphNodeIds.has(step.fromNodeId)) {
+        issues.push({ severity: "error", code: "unknown_direction_from_node", objectId: step.id, message: `Direction step ${step.id} references missing fromNodeId ${step.fromNodeId}` });
+      }
+      if (step.toNodeId && !graphNodeIds.has(step.toNodeId)) {
+        issues.push({ severity: "error", code: "unknown_direction_to_node", objectId: step.id, message: `Direction step ${step.id} references missing toNodeId ${step.toNodeId}` });
+      }
+      if (step.edgeId && !graphEdgeIds.has(step.edgeId)) {
+        issues.push({ severity: "error", code: "unknown_direction_edge", objectId: step.id, message: `Direction step ${step.id} references missing edge ${step.edgeId}` });
+      }
+      if (step.landmarkPoiId && !poiIds.has(step.landmarkPoiId)) {
+        issues.push({ severity: "warning", code: "unknown_direction_landmark", objectId: step.id, message: `Direction step ${step.id} references missing POI ${step.landmarkPoiId}` });
+      }
     }
   }
 

@@ -12,5 +12,11 @@
     "rootDir": ".",
     "types": ["node"]
   },
-  "include": ["src/insideout-3d/**/*.ts"]
+  "include": [
+    "src/insideout-3d/**/*.ts",
+    "src/data/**/*.ts",
+    "src/lib/agentBundleOutputs.ts",
+    "src/lib/geminiAgents.ts",
+    "src/lib/productionBundle.ts"
+  ]
 }

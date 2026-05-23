@@ -5,17 +5,21 @@
   "type": "module",
   "scripts": {
     "dev": "vite --host 0.0.0.0",
-    "build": "npm run build:web",
+    "dev:api": "npm run build:server && node dist/server/productionServer.js",
+    "build": "npm run build:web && npm run build:server",
     "build:web": "tsc -p tsconfig.app.json && vite build",
     "build:lib": "tsc -p tsconfig.lib.json",
+    "build:server": "tsc -p tsconfig.server.json",
+    "start": "node dist/server/productionServer.js",
     "test": "vitest run",
-    "check": "npm run build:web && npm run build:lib && npm run test",
+    "check": "npm run build:web && npm run build:lib && npm run build:server && npm run test",
     "preview": "vite preview --host 0.0.0.0"
   },
   "dependencies": {
     "lucide-react": "^0.468.0",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
+    "three": "^0.184.0",
     "zod": "^3.25.30"
   },
   "devDependencies": {
@@ -23,6 +27,7 @@
     "@types/node": "^22.15.21",
     "@types/react": "^18.3.29",
     "@types/react-dom": "^18.3.7",
+    "@types/three": "^0.184.1",
     "@vitejs/plugin-react": "^5.2.0",
     "typescript": "^5.8.3",
     "vite": "^6.4.2",

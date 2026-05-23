@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { demoAcademicBuildingBundle, validateBuildingBundle } from "../../src/insideout-3d/index.js";
+import { validateBuildingBundle } from "../../src/insideout-3d/index.js";
+import { sfMontgomeryStationGroundTruthBundle } from "../../src/insideout-3d/examples/sfMontgomeryStationGroundTruth.js";
 
 describe("bundle validation", () => {
   it("catches graph edges that point at missing nodes", () => {
-    const broken = structuredClone(demoAcademicBuildingBundle);
+    const broken = structuredClone(sfMontgomeryStationGroundTruthBundle);
     broken.routeGraph.edges[0] = {
       ...broken.routeGraph.edges[0],
       to: "missing_node"
@@ -14,7 +15,7 @@ describe("bundle validation", () => {
   });
 
   it("flags unknown source references without blocking render compilation", () => {
-    const broken = structuredClone(demoAcademicBuildingBundle);
+    const broken = structuredClone(sfMontgomeryStationGroundTruthBundle);
     broken.spaces[0] = {
       ...broken.spaces[0],
       sourceIds: ["missing_source"]
